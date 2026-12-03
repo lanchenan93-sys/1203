@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>神隱少女風格 3D 浮島冒險 (數學解謎與油屋通關)</title>
+  <style>
+    /* 消除網頁預設邊距並隱藏捲軸 */
+    body { margin: 0; padding: 0; overflow: hidden; background-color: #bfe6ff; font-family: "Microsoft JhengHei", sans-serif; }
+    canvas { display: block; }
+
+    /* 全螢幕半透明遮罩層（用於角色創建、數學題目、通關畫面） */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(18, 38, 58, 0.55);
+      backdrop-filter: blur(5px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+
+    /* 通用神隱少女風暖米白卡片樣式 */
+    .game-card {
+      background: #fcfaf5;
+      border: 3px solid #d93829;
+      border-radius: 18px;
+      width: 400px;
+      max-width: 90vw;
+      padding: 24px 28px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+      color: #2c2c2c;
+    }
+
+    .game-card h2 {
+      margin: 0 0 14px 0;
+      text-align: center;
+      color: #d93829;
+      font-size: 21px;
+      letter-spacing: 1.5px;
+    }
+
+    .form-group { margin-bottom: 13px; }
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 6px;
+      color: #4a3b32;
+    }
+
+    .form-group input[type="text"], .form-group input[type="number"], .form-group select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 9px 12px;
+      border: 1.5px solid #c9b9a6;
+      border-radius: 8px;
+      font-size: 15px;
+      background: #ffffff;
+      outline: none;
+    }
+
+    .row-two { display: flex; gap: 12px; }
+    .row-two > div { flex: 1; }
+
+    /* 顏色選取圓點按鈕列 */
+    .color-palette { display: flex; gap: 8px; margin-top: 4px; }
+    .color-dot {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    .color-dot:hover { transform: scale(1.12); }
+    .color-dot.active { border-color: #222222; transform: scale(1.15); }
+
+    /* 主要綠色確認按鈕 */
+    .primary-btn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      background: #2e9e75;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      letter-spacing: 1.2px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(46, 158, 117, 0.35);
+      transition: background 0.2s;
+    }
+    .primary-btn:hover { background: #248260; }
+
+    /* 次要取消/關閉按鈕 */
+    .secondary-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 9px;
+      background: #e6dfd5;
+      color: #4a3b32;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    /* 左上角答題集點卡樣式 */
+    #stamp-card {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      width: 310px;
+      background: rgba(252, 250, 245, 0.94);
+      border: 2.5px solid #d93829;
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+      z-index: 50;
+      display: none;
+    }
+    #stamp-card h3 {
+      margin: 0 0 8px 0;
+      font-size: 15px;
+      color: #d93829;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    /* 三個集點印章格子排列 */
+    .stamp-slots {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .stamp-slot {
+      flex: 1;
+      text-align: center;
+      padding: 7px 4px;
+      border-radius: 10px;
+      border: 1.5px dashed #bfa992;
+      background: #f5efe6;
+      font-size: 12px;
+      color: #7a6855;
+      transition: all 0.3s;
+    }
+    /* 已蓋章完成的印章樣式 */
+    .stamp-slot.collected {
+      border: 1.5px solid #2e9e75;
+      background: #e3f7ef;
+      color: #1e6b4f;
+      font-weight: bold;
+      box-shadow: 0 2px 8px rgba(46, 158, 117, 0.25);
+    }
+    #quest-hint-text {
+      font-size: 12.5px;
+      color: #3a3a3a;
+      background: #fff4d9;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border-left: 4px solid #f2b705;
+      line-height: 1.4;
+    }
+
+    /* 畫面下方閒話家常對話氣泡與按鍵提示 */
+    #chat-box {
+      position: fixed;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 460px;
+      max-width: 90vw;
+      background: rgba(252, 250, 245, 0.96);
+      border: 2.5px solid #2e9e75;
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+      z-index: 60;
+      display: none;
+    }
+    #chat-speaker {
+      font-weight: bold;
+      color: #d93829;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    #chat-content {
+      font-size: 14.5px;
+      color: #2c2c2c;
+      line-height: 1.5;
+    }
+    /* 靠近可互動對象時的浮動提示條 */
+    #interact-prompt {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(25, 45, 65, 0.85);
+      color: #ffea9f;
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: bold;
+      z-index: 45;
+      display: none;
+      cursor: pointer;
+    }
+  </style>
+  <!-- 引入 p5.js 函式庫 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <!-- 引入 Three.js 函式庫 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- 1. 角色創建視窗 -->
+  <div id="creator-overlay" class="modal-overlay">
+    <div class="game-card">
+      <h2>✦ 浮島旅人角色創建 ✦</h2>
+      <div class="form-group">
+        <label for="player-nickname">旅人暱稱（顯示於角色頭頂）</label>
+        <input type="text" id="player-nickname" value="小千尋" maxlength="10" placeholder="請輸入暱稱..." />
+      </div>
+      <div class="form-group row-two">
+        <div>
+          <label for="hair-style">選擇髮型</label>
+          <select id="hair-style">
+            <option value="short">俐落短髮</option>
+            <option value="bun">可愛丸子頭</option>
+            <option value="twintails">活潑雙馬尾</option>
+            <option value="horns">精靈雙小角</option>
+          </select>
+        </div>
+        <div>
+          <label>選擇髮色</label>
+          <div class="color-palette" id="hair-colors">
+            <div class="color-dot active" data-color="#3b2f2f" style="background:#3b2f2f;"></div>
+            <div class="color-dot" data-color="#a65e3e" style="background:#a65e3e;"></div>
+            <div class="color-dot" data-color="#f2c94c" style="background:#f2c94c;"></div>
+            <div class="color-dot" data-color="#f4a4b8" style="background:#f4a4b8;"></div>
+            <div class="color-dot" data-color="#8ecae6" style="background:#8ecae6;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="face-expression">選擇表情</label>
+        <select id="face-expression">
+          <option value="smile">溫柔微笑</option>
+          <option value="happy">開心彎眼笑</option>
+          <option value="cute">呆萌豆豆眼</option>
+          <option value="cool">酷酷自信臉</option>
+        </select>
+      </div>
+      <div class="form-group row-two">
+        <div>
+          <label for="outfit-style">服裝造型</label>
+          <select id="outfit-style">
+            <option value="yuya">油屋工作服</option>
+            <option value="sailor">學院水手服</option>
+            <option value="cloak">旅人斗篷裝</option>
+          </select>
+        </div>
+        <div>
+          <label>服裝顏色</label>
+          <div class="color-palette" id="outfit-colors">
+            <div class="color-dot active" data-color="#e35d6a" style="background:#e35d6a;"></div>
+            <div class="color-dot" data-color="#3d7ea6" style="background:#3d7ea6;"></div>
+            <div class="color-dot" data-color="#2e9e75" style="background:#2e9e75;"></div>
+            <div class="color-dot" data-color="#9b72cf" style="background:#9b72cf;"></div>
+            <div class="color-dot" data-color="#f2994a" style="background:#f2994a;"></div>
+          </div>
+        </div>
+      </div>
+      <button id="start-game-btn" class="primary-btn">創建完成，進入浮島世界</button>
+    </div>
+  </div>
+
+  <!-- 2. 左上角答題集點卡 -->
+  <div id="stamp-card">
+    <h3>
+      <span>✦ 浮島旅人集點卡</span>
+      <span id="stamp-count-badge">0 / 3 枚</span>
+    </h3>
+    <div class="stamp-slots">
+      <div id="slot-noface" class="stamp-slot">☆ 無臉男<br><small>待挑戰</small></div>
+      <div id="slot-fairy" class="stamp-slot">☆ 小精靈<br><small>待挑戰</small></div>
+      <div id="slot-dog" class="stamp-slot">☆ 橘色小狗<br><small>待挑戰</small></div>
+    </div>
+    <div id="quest-hint-text">提示：尋找島上<strong>發光的三位夥伴</strong>（無臉男、小精靈、橘色小狗）並靠近回答數學題！</div>
+  </div>
+
+  <!-- 3. 數學問答視窗 -->
+  <div id="quiz-overlay" class="modal-overlay" style="display:none;">
+    <div class="game-card">
+      <h2 id="quiz-npc-title">夥伴的數學小考驗</h2>
+      <p id="quiz-question-text" style="font-size:15.5px; line-height:1.55; margin-bottom:14px;"></p>
+      <div class="form-group">
+        <label for="quiz-answer-input">請輸入數字答案：</label>
+        <input type="number" id="quiz-answer-input" placeholder="輸入答案..." />
+      </div>
+      <p id="quiz-feedback" style="color:#d93829; font-size:13.5px; min-height:20px; margin:4px 0;"></p>
+      <button id="quiz-submit-btn" class="primary-btn">送出答案</button>
+      <button id="quiz-close-btn" class="secondary-btn">先離開思考一下</button>
+    </div>
+  </div>
+
+  <!-- 4. 通關慶祝視窗（搭配背景煙火與彩帶特效） -->
+  <div id="victory-overlay" class="modal-overlay" style="display:none; background:rgba(18,38,58,0.32); backdrop-filter:blur(2px);">
+    <div class="game-card" style="border-color:#f2b705; text-align:center;">
+      <h2 style="color:#d93829; font-size:24px;">🎉 恭喜抵達油屋．圓滿通關！ 🎉</h2>
+      <p id="victory-player-msg" style="font-size:15.5px; line-height:1.6; color:#333;"></p>
+      <p style="font-size:13.5px; color:#2e9e75; font-weight:bold;">✨ 已解鎖自由閒話家常模式！現在可以回到島上與所有夥伴及建築互動聊天 ✨</p>
+      <button id="continue-explore-btn" class="primary-btn">回到島上繼續閒話家常</button>
+    </div>
+  </div>
+
+  <!-- 5. 閒話家常對話氣泡與按鍵提示 -->
+  <div id="interact-prompt">按 [E] 鍵或點擊此處與附近夥伴／物件閒話家常</div>
+  <div id="chat-box">
+    <div id="chat-speaker"></div>
+    <div id="chat-content"></div>
+    <button id="chat-close-btn" class="secondary-btn" style="margin-top:10px;">結束對話 (ESC)</button>
+  </div>
+
+  <!-- 先載入 3D 場景與物件建構邏輯 -->
+  <script src="scene.js"></script>
+  <!-- 再載入 p5.js 主程式與玩家互動控制 -->
+  <script src="sketch.js"></script>
+</body>
+</html>
